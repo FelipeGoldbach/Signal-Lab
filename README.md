@@ -4,6 +4,9 @@ Signal Lab is a lightweight diagnostic platform for investigating AI API failure
 
 The application provides a local dashboard for reproducing common API failure scenarios, evaluating retry strategies, monitoring request latency, and collecting diagnostic evidence. It supports simulated API interactions through HTTPX and optional live integration with the OpenAI Responses API.
 
+<img width="1185" height="1109" alt="image" src="https://github.com/user-attachments/assets/ac3a825e-2d0b-4fe6-b12d-84059a52ac55" />
+
+
 ## Motivation
 
 Troubleshooting API integrations can be challenging when failures involve authentication, rate limits, network instability, server errors, or interrupted streaming responses.
