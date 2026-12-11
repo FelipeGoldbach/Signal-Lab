@@ -1,3 +1,4 @@
+[![Tests](https://github.com/FelipeGoldbach/Signal-Lab/actions/workflows/tests.yml/badge.svg)](https://github.com/FelipeGoldbach/Signal-Lab/actions/workflows/tests.yml)
 # Signal Lab — AI API Diagnostics & Reliability Platform
 
 Signal Lab is a lightweight diagnostic platform for investigating AI API failures, analyzing request behavior, and generating structured technical incident reports.
