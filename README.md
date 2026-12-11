@@ -1,10 +1,76 @@
-# Signal Lab — AI API Diagnostics & Reliability
+# Signal Lab — AI API Diagnostics & Reliability Platform
 
-An independent support-engineering portfolio project: a local diagnostic dashboard for the OpenAI Responses API. It uses a common asynchronous HTTP transport for simulated and optional live probes, classifies failures, controls retry behavior, and generates sanitized incident evidence. Not affiliated with or endorsed by OpenAI.
+Signal Lab is a lightweight diagnostic platform for investigating AI API failures, analyzing request behavior, and generating structured technical incident reports.
 
-## Quick start (Windows PowerShell)
+The application provides a local dashboard for reproducing common API failure scenarios, evaluating retry strategies, monitoring request latency, and collecting diagnostic evidence. It supports simulated API interactions through HTTPX and optional live integration with the OpenAI Responses API.
 
-Install Python 3.12, extract this project, open its directory in PowerShell:
+## Motivation
+
+Troubleshooting API integrations can be challenging when failures involve authentication, rate limits, network instability, server errors, or interrupted streaming responses.
+
+Signal Lab provides a controlled environment for reproducing these issues, understanding their behavior, and evaluating appropriate recovery strategies without requiring live API access for every investigation.
+
+The project focuses on practical API reliability, observability, fault isolation, and reproducible technical diagnostics.
+
+## Features
+
+- Interactive web-based diagnostic dashboard
+- Simulated HTTP and API failure scenarios
+- Automated error classification
+- Bounded retries with exponential backoff and jitter
+- Rate limit and quota exhaustion differentiation
+- Streaming response validation
+- Request ID and latency tracking
+- Structured diagnostic reports and JSON export
+- Persistent diagnostic history using SQLite
+- Automated testing and GitHub Actions integration
+- Docker support
+- Optional live OpenAI API integration
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Python, FastAPI |
+| HTTP Client | HTTPX |
+| Frontend | HTML, CSS, JavaScript |
+| Database | SQLite |
+| Testing | unittest |
+| Containerization | Docker |
+| CI | GitHub Actions |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI[Browser Dashboard] --> API[FastAPI Backend]
+    API --> Engine[Diagnostic Engine]
+    Engine --> Mock[HTTPX MockTransport]
+    Engine --> Live[OpenAI Responses API]
+    Mock --> Evidence[Failure Classification and Retry Policy]
+    Live --> Evidence
+    Evidence --> DB[SQLite Diagnostic History]
+    DB --> UI
+```
+
+Both simulated and live requests use a shared diagnostic workflow, allowing failure classification, retry policies, and evidence collection to be evaluated consistently.
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.12
+- Git
+- Docker (optional)
+
+### Clone the repository
+
+```bash
+git clone https://github.com/FelipeGoldbach/Signal-Lab.git
+cd Signal-Lab
+```
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
@@ -12,9 +78,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. No account, API key, or credits are needed for simulator mode.
-
-Linux/WSL/macOS:
+### Linux / macOS / WSL
 
 ```bash
 python3 -m venv .venv
@@ -22,18 +86,72 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Docker (simulation by default):
+Open the dashboard at:
+
+http://127.0.0.1:8000
+
+Simulation mode requires no API key, external account, or API credits.
+
+### Docker
 
 ```bash
 docker build -t signal-lab .
 docker run --rm -p 127.0.0.1:8000:8000 signal-lab
 ```
 
-Container history is ephemeral unless you mount a writable volume at /app/data.
+Container diagnostic history is temporary unless a persistent volume is mounted at `/app/data`.
 
-## Optional live mode
+## Supported Diagnostic Scenarios
 
-Run only locally on a trusted machine. In PowerShell, set the process environment variables without hardcoding the secret in source or typing it into a committed file:
+| Scenario | Expected Behavior |
+|---|---|
+| Healthy response | Successful request |
+| HTTP 400 — Bad Request | Identify invalid request parameters |
+| HTTP 401 — Unauthorized | Identify authentication failure |
+| HTTP 403 — Forbidden | Identify permission restrictions |
+| HTTP 429 — Rate Limit | Attempt bounded recovery |
+| HTTP 429 — Insufficient Quota | Stop retries and identify quota exhaustion |
+| HTTP 503 — Service Unavailable | Apply bounded retry policy |
+| Request Timeout | Identify timeout without automatic replay |
+| Interrupted Streaming | Detect incomplete response without automatic replay |
+
+Simulated scenarios generate synthetic request identifiers and latency measurements. These measurements do not represent actual API provider performance.
+
+## Reliability and Error Handling
+
+Signal Lab implements several defensive request-handling strategies:
+
+- Exponential backoff with jitter for transient failures.
+- Support for numeric and HTTP-date `Retry-After` headers.
+- Bounded retry attempts and per-attempt request timeouts.
+- Separation of transient rate limiting from quota exhaustion.
+- Streaming completion verification using terminal response events.
+- Prevention of automatic replay after ambiguous timeouts or incomplete streaming responses.
+- Collection of request identifiers, response latency, and selected rate limit headers.
+
+Diagnostic results are stored locally without retaining API keys, prompts, raw response bodies, or generated model text.
+
+Retries may result in additional billable requests during live operation. Exactly-once execution is not guaranteed.
+
+## Example Diagnostic Workflow
+
+A transient HTTP 429 failure can be investigated by:
+
+1. Selecting the simulated rate limit scenario.
+2. Executing a diagnostic probe.
+3. Inspecting the HTTP status codes and retry attempts.
+4. Reviewing the failure classification and recovery behavior.
+5. Exporting the diagnostic evidence as a JSON report.
+
+This workflow can be compared against an insufficient quota scenario, where retrying the request would not resolve the underlying problem.
+
+Additional reproducible troubleshooting workflows are available in [RUNBOOK.md](RUNBOOK.md).
+
+## Optional Live API Integration
+
+Live mode is disabled by default and must be explicitly enabled.
+
+Using PowerShell 7 or later:
 
 ```powershell
 $env:OPENAI_API_KEY = Read-Host "API key" -MaskInput
@@ -41,79 +159,76 @@ $env:ENABLE_LIVE = "1"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Use PowerShell 7+ for MaskInput; alternatively configure the environment through your IDE's secret settings. Select Live OpenAI API and an accessible model identifier. The default model is editable; availability depends on the project's permissions. The fixed test prompt is "Reply with the word OK." Each attempt may incur charges. Live mode is opt-in, with no arbitrary endpoint or prompt input; output tokens are capped at 64 and retries at 3. Do not expose this local demo on a public network: it has no user authentication or multi-user isolation. API keys stay in process environment variables; do not publish them. Stop the server and remove the environment variables after use.
+Select Live OpenAI API in the dashboard and enter an accessible model identifier.
 
-## Architecture
+Live probes use a fixed test prompt, a maximum output token limit of 64, and a maximum of three retries. API usage may incur charges.
 
-```mermaid
-flowchart TD
-    UI[Browser dashboard] --> API[FastAPI probe endpoint]
-    API --> Engine[Diagnostic engine]
-    Engine --> Mock[HTTPX MockTransport]
-    Engine --> Live[OpenAI Responses API]
-    Mock --> Evidence[Failure classification and retry policy]
-    Live --> Evidence
-    Evidence --> DB[SQLite sanitized run history]
-    DB --> UI
-```
+Never commit API credentials or expose the application to an untrusted network. The platform is designed for local diagnostic use and does not currently implement production-grade authentication or multi-user isolation.
 
-The simulator exercises the same HTTP decoding and retry logic as the live transport. It produces synthetic latency and IDs, not real provider performance measurements. A simulated timeout injects an exception rather than waiting for a real socket failure; streaming interruption is represented by a stream missing a terminal completion event.
+## API Endpoints
 
-| Scenario | Expected behavior |
-|---|---|
-| Healthy | Success, one attempt |
-| 401 unauthorized | No retry; inspect credentials |
-| 403 forbidden | No retry; inspect permissions |
-| 429 transient | First two attempts fail, then recover with two retries |
-| 429 insufficient quota | No retry; inspect billing |
-| 503 server error | Bounded retries, then fail |
-| Timeout | No automatic replay; outcome may be unknown |
-| Incomplete SSE | Fail without replay; deltas recorded when available |
-| 400 invalid request | No retry; validate payload |
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/config` | Available scenarios and configuration |
+| POST | `/api/probe` | Execute a diagnostic probe |
+| GET | `/api/runs` | Retrieve recent diagnostic runs |
+| GET | `/api/runs/{id}` | Retrieve detailed diagnostic evidence |
+| GET | `/docs` | Interactive OpenAPI documentation |
 
-## Reliability design
+## Testing
 
-- Retry only transient rate limits and server failures, with exponential backoff and jitter when Retry-After is absent. Honor numeric or HTTP-date Retry-After; stop if the requested wait exceeds five seconds.
-- Distinguish quota exhaustion from transient rate limiting.
-- Enforce per-attempt timeout and bounded retries. No blind replay after partial streaming or ambiguous timeout. A retry can create additional billable work; this is not an exactly-once execution guarantee.
-- Require a response.completed event for streaming success; a 200 HTTP status alone isn't enough.
-- Record attempt latency, request IDs, selected rate limit headers, first-text latency, delta counts, and total probe duration.
-- Keep at most 500 historical runs, show latest 100 in summary, export selected incident as JSON. No prompts, API keys, raw response bodies or model text are stored. Export may contain request IDs and model information; review before sharing.
-- Time-to-first-text is measured from request start, not from the first generated token at the provider.
-- Local host restrictions and origin checks reduce accidental exposure; they are not production-grade auth or network security.
-
-## Tests
+Run the automated test suite:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The suite checks fault classification, retry bounds, recovery, streaming completion, input validation, history and local API protections. Tests use simulation and never call the public API. GitHub Actions runs the suite on push and pull request.
+The current suite contains 17 automated tests covering:
 
-## API endpoints
+- HTTP failure classification
+- Authentication and permission errors
+- Retry limits and recovery behavior
+- Rate limit and quota differentiation
+- Streaming completion and interruption
+- Input validation
+- Diagnostic history
+- Local API protections
 
-- GET /api/config — scenarios and live availability
-- POST /api/probe — mode, scenario, model, streaming, retries
-- GET /api/runs — recent run summaries
-- GET /api/runs/{id} — full diagnostic evidence
-- GET /docs — generated OpenAPI interface
+Tests operate entirely in simulation mode and do not require external API access.
 
-## Support-engineering demonstration
+GitHub Actions is configured to execute the test suite on pushes and pull requests.
 
-See RUNBOOK.md for a reproducible incident walkthrough. To prepare for interviews, explain why quota errors must not be retried, why partial stream failures are distinct from HTTP failures, what evidence request IDs provide, and how you would extend the simulator to actual socket-level fault injection.
+## Development Roadmap
 
-## Next iterations
+- [x] Diagnostic engine and failure classification
+- [x] API failure simulation
+- [x] Retry and recovery policies
+- [x] Interactive diagnostic dashboard
+- [x] Persistent diagnostic history
+- [x] Structured incident report export
+- [x] Automated testing
+- [ ] Live OpenAI API integration validation
+- [ ] Socket-level network fault injection
+- [ ] OpenTelemetry integration
+- [ ] Prometheus and Grafana monitoring
+- [ ] Structured output and tool-call diagnostics
+- [ ] Load and performance testing
+- [ ] Production deployment safeguards
 
-- OpenTelemetry traces and Prometheus/Grafana dashboards; replace the simple SQLite metrics with a real telemetry pipeline.
-- Real local mock HTTP server and network fault injection (latency, connection resets, chunked responses).
-- Structured outputs and tool-call diagnostics, richer error schema validation.
-- Load tests, CI container build, authentication, rate limits and production deployment safeguards.
-- Live integration verification with a scoped API key and explicit cost budget.
+## Project Status
+
+Signal Lab is under active development. The core diagnostic functionality has been validated through simulated scenarios and automated tests. Live API integration is implemented but has not yet been independently validated against the public API.
+
+The project uses direct HTTP communication through HTTPX rather than the OpenAI SDK to provide explicit control over request handling, transport behavior, and diagnostic instrumentation.
+
+Development incorporates AI-assisted tooling alongside manual testing and iterative validation.
 
 ## References
 
-- https://developers.openai.com/api/reference/overview
-- https://developers.openai.com/api/docs/guides/rate-limits
-- https://developers.openai.com/api/docs/guides/streaming-responses
+- [OpenAI API Reference](https://developers.openai.com/api/reference/overview)
+- [OpenAI Rate Limits](https://developers.openai.com/api/docs/guides/rate-limits)
+- [OpenAI Streaming Responses](https://developers.openai.com/api/docs/guides/streaming-responses)
 
-The project uses direct HTTP via HTTPX rather than the OpenAI SDK so that transport-level diagnostics and retry decisions remain explicit.
+---
+
+Signal Lab is an independent software project and is not affiliated with or endorsed by OpenAI.
